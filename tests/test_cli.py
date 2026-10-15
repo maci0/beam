@@ -164,6 +164,72 @@ def test_status_rejects_stray_args(capsys):
     assert "unexpected argument" in capsys.readouterr().err
 
 
+def test_schema_and_status_json(tmp_path, monkeypatch, capsys):
+    assert _cli.main(["schema"]) == 0
+    doc = json.loads(capsys.readouterr().out)
+    assert doc["clispec"] == "0.3"
+    assert doc["name"] == "beam"
+    assert doc["version"] == "0.4.0"
+    assert doc["output"]["piped"] == "text"
+    assert "2.43.0" not in doc["version"]
+    names = [command["name"] for command in doc["commands"]]
+    assert names[0] == "schema"
+    assert "status" in names
+    assert _cli.main(["schema", "status"]) == 0
+    narrowed = json.loads(capsys.readouterr().out)
+    assert [command["name"] for command in narrowed["commands"]] == ["status"]
+
+    _write_runtime(tmp_path, monkeypatch, {"sock": "/x.sock", "pid": 1})
+    resp = {
+        "nodes": [
+            {"node": "n1", "ip": "1.2.3.4", "used": 1, "ngpu": 4, "alive": True, "head": True}
+        ]
+    }
+    monkeypatch.setattr(_cli.socket, "socket", lambda *a, **k: FakeStatusSock(resp))
+    assert _cli.main(["-o", "json", "status"]) == 0
+    payload = json.loads(capsys.readouterr().out)
+    assert payload["total"] == 1
+    assert payload["items"][0]["node"] == "n1"
+    assert payload["items"][0]["alive"] is True
+
+    assert _cli.main(["-o", "text", "status"]) == 0
+    text = capsys.readouterr().out
+    assert "n1" in text
+    assert not text.lstrip().startswith("{")
+
+    monkeypatch.setattr(_cli._runtime, "read", dict)
+    assert _cli.main(["-o", "json", "status"]) == 1
+    err = json.loads(capsys.readouterr().err.strip().splitlines()[-1])
+    assert err["error"]["kind"] == "unavailable"
+    assert "hint" in err["error"]
+
+
+def test_output_flag_and_schema_paths(capsys):
+    assert _cli.main(["-o"]) == 2
+    assert "--output requires" in capsys.readouterr().err
+    assert _cli.main(["--output=nope", "status"]) == 2
+    assert "--output requires" in capsys.readouterr().err
+    assert _cli.main(["--output=json", "schema"]) == 0
+    assert json.loads(capsys.readouterr().out)["clispec"] == "0.3"
+    assert _cli.main(["--json", "schema"]) == 0
+    assert json.loads(capsys.readouterr().out)["name"] == "beam"
+    assert _cli.main(["schema", "--help"]) == 0
+    assert "schema" in capsys.readouterr().out
+    assert _cli.main(["-o", "json", "schema", "nope"]) == 2
+    err = json.loads(capsys.readouterr().err.strip().splitlines()[-1])
+    assert err["error"]["kind"] == "usage"
+    assert _cli.main(["-o", "json", "start", "--port", "99999"]) == 2
+    err = json.loads(capsys.readouterr().err.strip().splitlines()[-1])
+    assert err["error"]["kind"] == "usage"
+    _cli._as_json = True
+    try:
+        assert _cli._coded(1, "failure") == 1
+    finally:
+        _cli._as_json = False
+    err = json.loads(capsys.readouterr().err.strip().splitlines()[-1])
+    assert err["error"]["message"] == "command failed"
+
+
 def test_stop_rejects_stray_args(capsys):
     assert _cli.main(["stop", "--force"]) == 2
     assert "unexpected argument" in capsys.readouterr().err

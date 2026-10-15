@@ -23,6 +23,14 @@ Both numbers are checked against each other and against the tag by
 
 ## [Unreleased]
 
+## [0.4.0] - 2026-10-15
+
+### Added
+
+- `ray schema` prints the clispec 0.3 document and does not start a daemon. The document's version is this tag, not the pinned Ray distribution version.
+- `-o` / `--output auto|text|json` and `--json` before the command. `auto` stays the text status table on a terminal and when piped. `ray -o json status` prints `{"items":[...],"total":N}`. `--json` after the command is still a usage error.
+- JSON-mode failures end with one `error` object on stderr. Exit 1 remains an error when the daemon is down and when a node is down. Those two kinds share the code. `ray stop` with no daemon still exits 1.
+
 ## [0.3.1] - 2026-10-01
 
 ### Fixed
