@@ -297,7 +297,7 @@ def _schema_document(path: list[str]) -> dict:
     commands = [
         command
         for command in doc["commands"]
-        if command["name"] == prefix or command["name"].startswith(prefix + " ")
+        if isinstance(name := command["name"], str) and (name == prefix or name.startswith(prefix + " "))
     ]
     if not commands:
         raise LookupError(prefix)

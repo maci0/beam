@@ -25,7 +25,7 @@ pattern without the gate:
 
     make test-one T=tests/test_cli.py -k test_name
 
-Tool versions (pytest, hypothesis, ruff, mypy, …) are pinned in one block at
+Tool versions (pytest, hypothesis, ruff, ty, …) are pinned in one block at
 the top of the `Makefile`; bump them there when you want a newer tool, so a
 release cannot change a run you did not ask it to change.
 
@@ -50,7 +50,7 @@ when vLLM changes which `ray.*` symbols it imports.
 
 1. `make check` is green. It runs the same commands as CI, so a green run means
    CI is green.
-2. New code in `python/ray` is fully typed (mypy strict) and covered; new
+2. New code in `python/ray` is fully typed (checked by ty) and covered; new
    shell code passes `make shell`.
 3. If a change alters a protocol message, update `docs/PROTOCOL.md` and
    `docs/API.md` in the same commit.

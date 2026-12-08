@@ -9,7 +9,7 @@ UVX ?= uvx
 # contributor then ran different versions. Bump these deliberately.
 RUFF_VERSION := 0.16.9
 BLACK_VERSION := 26.5.1
-MYPY_VERSION := 2.3.1
+TY_VERSION := 1.3.0
 YAMLLINT_VERSION := 1.38.0
 PYTEST_VERSION := 9.1.1
 HYPOTHESIS_VERSION := 6.168.3
@@ -55,8 +55,8 @@ lint:  ## ruff check + black --check (as CI runs them)
 format:  ## rewrite with black
 	$(UVX) black==$(BLACK_VERSION) $(LINT_PATHS)
 
-types:  ## mypy strict over python/ray
-	$(UVX) --with $(CLOUDPICKLE_SPEC) mypy==$(MYPY_VERSION) --config-file pyproject.toml python/ray
+types:  ## ty check over python/ray
+	$(UVX) --with $(CLOUDPICKLE_SPEC) ty@$(TY_VERSION) check
 
 shell:  ## shellcheck the harnesses
 	shellcheck -x test/*.sh test/dgx/*.sh

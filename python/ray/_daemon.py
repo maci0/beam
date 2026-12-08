@@ -22,7 +22,7 @@ import shlex
 import struct
 import subprocess
 from collections.abc import Awaitable, Callable
-from typing import Any
+from typing import Any, cast
 
 from . import _config, _proto
 
@@ -262,10 +262,11 @@ class Peer:
             resp, rpl = {"err": str(e)}, b""
         if resp is None:
             resp = {"t": header.get("t", "") + "_ok"}
-        resp["reqid"] = header.get("reqid")
-        resp["resp"] = True
+        response = cast("dict[str, Any]", resp)
+        response["reqid"] = header.get("reqid")
+        response["resp"] = True
         try:
-            await self.send(resp, rpl)
+            await self.send(response, rpl)
         except (ConnectionError, OSError):
             pass
 
