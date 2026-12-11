@@ -1,16 +1,32 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 210" width="340" role="img" aria-label="beam">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 420 112" width="420" height="112" role="img" aria-label="beam">
+  <title>beam</title>
   <defs>
-    <linearGradient id="g" x1="0" y1="0" x2="720" y2="0" gradientUnits="userSpaceOnUse">
-      <stop stop-color="#06b6d4"/>
-      <stop offset="0.5" stop-color="#3b82f6"/>
-      <stop offset="1" stop-color="#8b5cf6"/>
+    <linearGradient id="grad" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#06b6d4"/>
+      <stop offset="50%" stop-color="#3b82f6"/>
+      <stop offset="100%" stop-color="#8b5cf6"/>
+    </linearGradient>
+    <linearGradient id="core" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#a5f3fc"/>
+      <stop offset="50%" stop-color="#ffffff"/>
+      <stop offset="100%" stop-color="#ddd6fe"/>
     </linearGradient>
   </defs>
-  <!-- the control plane: cluster nodes joined by a beam -->
-  <line x1="64" y1="56" x2="656" y2="56" stroke="url(#g)" stroke-width="7" stroke-linecap="round"/>
-  <circle cx="64" cy="56" r="15" fill="url(#g)"/>
-  <circle cx="360" cy="56" r="11" fill="url(#g)"/>
-  <circle cx="656" cy="56" r="15" fill="url(#g)"/>
-  <!-- wordmark -->
-  <text x="360" y="182" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="132" font-weight="800" letter-spacing="4" fill="url(#g)">beam</text>
+  <!-- Three hexagonal cluster nodes -->
+  <g fill="#f8fafc" stroke="url(#grad)" stroke-width="5.5" stroke-linejoin="round">
+    <polygon points="34,26 56,39 56,73 34,86 12,73 12,39"/>
+    <polygon points="86,26 108,39 108,73 86,86 64,73 64,39"/>
+    <polygon points="138,26 160,39 160,73 138,86 116,73 116,39"/>
+  </g>
+  <g fill="none" stroke="url(#grad)" stroke-opacity="0.35" stroke-width="2" stroke-linejoin="round">
+    <polygon points="34,34 49,43 49,69 34,78 19,69 19,43"/>
+    <polygon points="86,34 101,43 101,69 86,78 71,69 71,43"/>
+    <polygon points="138,34 153,43 153,69 138,78 123,69 123,43"/>
+  </g>
+  <!-- Piercing light beam -->
+  <rect x="8" y="52.5" width="156" height="7" rx="3.5" fill="url(#grad)"/>
+  <rect x="14" y="54.7" width="144" height="2.6" rx="1.3" fill="url(#core)"/>
+  <!-- Wordmark -->
+  <text x="184" y="76" font-family="system-ui, -apple-system, 'Segoe UI', Inter, Helvetica, Arial, sans-serif"
+        font-size="62" font-weight="750" letter-spacing="-1.5" fill="#0f172a">beam</text>
 </svg>

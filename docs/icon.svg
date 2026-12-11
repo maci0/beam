@@ -1,0 +1,44 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256" role="img" aria-label="beam icon">
+  <title>beam</title>
+  <defs>
+    <linearGradient id="tile" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#18213a"/>
+      <stop offset="100%" stop-color="#0b1020"/>
+    </linearGradient>
+    <linearGradient id="rim" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#93c5fd" stop-opacity="0.28"/>
+      <stop offset="100%" stop-color="#000000" stop-opacity="0.4"/>
+    </linearGradient>
+    <linearGradient id="grad" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#06b6d4"/>
+      <stop offset="50%" stop-color="#3b82f6"/>
+      <stop offset="100%" stop-color="#8b5cf6"/>
+    </linearGradient>
+    <linearGradient id="core" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#a5f3fc"/>
+      <stop offset="50%" stop-color="#dbeafe"/>
+      <stop offset="100%" stop-color="#ddd6fe"/>
+    </linearGradient>
+  </defs>
+  <rect x="14" y="14" width="228" height="228" rx="54" fill="url(#tile)"/>
+  <rect x="15.5" y="15.5" width="225" height="225" rx="52.5" fill="none" stroke="url(#rim)" stroke-width="2.5"/>
+  <!-- Luminous beam -->
+  <rect x="28" y="121" width="200" height="14" rx="7" fill="url(#grad)" fill-opacity="0.45"/>
+  <rect x="28" y="124.5" width="200" height="7" rx="3.5" fill="url(#grad)"/>
+  <rect x="34" y="126.5" width="188" height="3" rx="1.5" fill="url(#core)"/>
+  <!-- Three precision hexagonal cluster nodes -->
+  <g fill="#0e1528" fill-opacity="0.72" stroke="url(#grad)" stroke-width="7" stroke-linejoin="round">
+    <polygon points="62,92 88,107 88,149 62,164 36,149 36,107"/>
+    <polygon points="128,92 154,107 154,149 128,164 102,149 102,107"/>
+    <polygon points="194,92 220,107 220,149 194,164 168,149 168,107"/>
+  </g>
+  <!-- Inner specular ring on nodes -->
+  <g fill="none" stroke="#ffffff" stroke-opacity="0.22" stroke-width="1.8" stroke-linejoin="round">
+    <polygon points="62,101 80,111 80,145 62,155 44,145 44,111"/>
+    <polygon points="128,101 146,111 146,145 128,155 110,145 110,111"/>
+    <polygon points="194,101 212,111 212,145 194,155 176,145 176,111"/>
+  </g>
+  <!-- Beam passing cleanly through node centers -->
+  <rect x="32" y="125" width="192" height="6" rx="3" fill="url(#grad)"/>
+  <rect x="36" y="126.8" width="184" height="2.4" rx="1.2" fill="url(#core)"/>
+</svg>
