@@ -23,6 +23,10 @@ Both numbers are checked against each other and against the tag by
 
 ## [Unreleased]
 
+### Fixed
+
+- `placement_group_table` is also importable from `ray.util.placement_group`, as in real ray; vLLM's RL examples import it from there.
+
 ### Changed
 
 - CI, the release workflow, the Dockerfile and `test/run_cpu_cluster.sh` use uv 0.13.15 (setup-uv v10.4.2), and `make lint` / `make types` pin ruff 0.17.7 and ty 1.4.0.

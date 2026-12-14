@@ -57,6 +57,31 @@ def get_current_placement_group() -> PlacementGroup | None:
     return None
 
 
+def placement_group_table(pg: PlacementGroup | None = None) -> dict:
+    """ray.util.placement_group_table: bundle index -> node id and spec.
+
+    With a placement group, returns one table; without, all tables keyed by id.
+    """
+    from .. import _need
+
+    header = {"t": "pg_table"}
+    if pg is not None:
+        header["pg"] = str(pg.id)
+    resp, _ = _need().request(header)
+    data = resp.get("data") or {}
+
+    def table(bundle_list: list[dict]) -> dict:
+        return {
+            "bundles_to_node_id": {i: b["node"] for i, b in enumerate(bundle_list)},
+            "bundles": {i: b["spec"] for i, b in enumerate(bundle_list)},
+            "state": "CREATED",
+        }
+
+    if pg is not None:
+        return table(data.get("bundles", []))
+    return {pgid: table(bl) for pgid, bl in (data.get("pgs") or {}).items()}
+
+
 def remove_placement_group(pg: PlacementGroup) -> None:
     from .. import _need
 

@@ -93,7 +93,12 @@ def test_remove_placement_group(monkeypatch):
     assert fc.sent[0][0] == {"t": "remove_pg", "pg": "n1-pg1"}
 
 
-# ---- placement_group_table (on ray.util) ------------------------------------
+# ---- placement_group_table (on ray.util and its module) ----------------------
+
+
+def test_placement_group_table_on_module():
+    # vLLM's RL examples import it from the module path, as real ray exposes it.
+    assert pg_mod.placement_group_table is util.placement_group_table
 
 
 def test_placement_group_table_single(monkeypatch):

@@ -14,8 +14,8 @@ python/ray/
   __main__.py            `python -m ray` → _cli.main
   _worker.py             actor subprocess: instantiate class, serve method calls
   util/
-    __init__.py          re-exports + placement_group_table, get_node_ip_address
-    placement_group.py   PlacementGroup, placement_group(), pg id with .hex()
+    __init__.py          re-exports + get_node_ip_address
+    placement_group.py   PlacementGroup, placement_group(), placement_group_table(), pg id with .hex()
     scheduling_strategies.py   PlacementGroupSchedulingStrategy, NodeAffinity…
     state.py             list_nodes()
     metrics.py           no-op Metric/Gauge/Counter/Histogram

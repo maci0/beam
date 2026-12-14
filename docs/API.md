@@ -82,7 +82,7 @@ multi-homed host the configured address is the one peers can reach.
 | `ray.util.placement_group(bundles, strategy)`     | `create_pg` → `PlacementGroup`|
 | `pg.ready()`                                       | already-resolved `ObjectRef`  |
 | `pg.bundle_specs`, `pg.id.hex()`                   | local                         |
-| `ray.util.placement_group_table(pg)`              | `pg_table` → bundle→node map  |
+| `ray.util[.placement_group].placement_group_table(pg)` | `pg_table` → bundle→node map |
 | `ray.util.get_current_placement_group()`          | `None` (driver isn't in a pg) |
 | `ray.util.remove_placement_group(pg)`             | `remove_pg`                   |
 | `ray.util.scheduling_strategies.PlacementGroupSchedulingStrategy` | data holder vLLM passes to `ray.remote` |
