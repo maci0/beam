@@ -7,9 +7,9 @@ UVX ?= uvx
 # bare name to whatever is newest at the time, so a lint or typecheck run could
 # silently change behaviour (or go red) after a tool release; CI and every
 # contributor then ran different versions. Bump these deliberately.
-RUFF_VERSION := 0.16.9
+RUFF_VERSION := 0.17.7
 BLACK_VERSION := 26.5.1
-TY_VERSION := 1.3.0
+TY_VERSION := 1.4.0
 YAMLLINT_VERSION := 1.38.0
 PYTEST_VERSION := 9.1.1
 HYPOTHESIS_VERSION := 6.168.3

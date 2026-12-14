@@ -11,7 +11,7 @@ ARG BASE=vllm/vllm-openai:v0.23.0
 
 # uv is the build tool, pinned by version and digest: the same version the
 # Makefile and both workflows pin. Bump the tag and digest together.
-FROM ghcr.io/astral-sh/uv:0.12.14@sha256:1946145b8706ad9e5c0e79a513f9e324b58d5e38126bb2c8b7dbfca61febeb45 AS uv
+FROM ghcr.io/astral-sh/uv:0.13.15@sha256:9e1afff0fa28872489c48436636abdb8b81f1a7cb4ad2052e73cb28b834f0027 AS uv
 
 FROM ${BASE}
 

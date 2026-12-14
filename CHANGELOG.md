@@ -23,6 +23,10 @@ Both numbers are checked against each other and against the tag by
 
 ## [Unreleased]
 
+### Changed
+
+- CI, the release workflow, the Dockerfile and `test/run_cpu_cluster.sh` use uv 0.13.15 (setup-uv v10.4.2), and `make lint` / `make types` pin ruff 0.17.7 and ty 1.4.0.
+
 ## [0.4.0] - 2026-10-15
 
 ### Added

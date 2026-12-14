@@ -32,8 +32,8 @@ else
   )
 fi
 N="${N:-${#NODES[@]}}"
-# uv 0.12.14 to match the Makefile and workflows; bump tag and digest together.
-IMAGE="${IMAGE:-ghcr.io/astral-sh/uv:0.12.14-python3.12-trixie-slim@sha256:306caa341c51eb31335800542983ade93e0d7d7c58a88754f29a817e66de8ebc}"
+# uv 0.13.15 to match the Makefile and workflows; bump tag and digest together.
+IMAGE="${IMAGE:-ghcr.io/astral-sh/uv:0.13.15-python3.12-trixie-slim@sha256:aaa014c13a1440b307ca45e18a8e70258f3045b48ca5f54ad29b90bd83446eb2}"
 REMOTE_DIR="${REMOTE_DIR:-$HOME/beam}"
 PORT="${PORT:-6379}"
 HEAD_IP="$(echo "${NODES[0]}" | cut -d'|' -f3)"

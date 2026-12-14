@@ -20,10 +20,10 @@ jobs:
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v7
-      - uses: astral-sh/setup-uv@v8.2.0
+      - uses: astral-sh/setup-uv@v10.4.2
         with:
           # the toolchain the Makefile pins are verified against; see Makefile
-          version: "0.12.14"
+          version: "0.13.15"
       - name: ruff + black
         run: make lint
       - name: ty
@@ -46,9 +46,9 @@ jobs:
       UV_PYTHON: '3.12'
     steps:
       - uses: actions/checkout@v7
-      - uses: astral-sh/setup-uv@v8.2.0
+      - uses: astral-sh/setup-uv@v10.4.2
         with:
-          version: "0.12.14"
+          version: "0.13.15"
 
       - name: Syntax check
         run: python3 -m py_compile python/ray/*.py python/ray/**/*.py
@@ -78,9 +78,9 @@ jobs:
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v7
-      - uses: astral-sh/setup-uv@v8.2.0
+      - uses: astral-sh/setup-uv@v10.4.2
         with:
-          version: "0.12.14"
+          version: "0.13.15"
       - name: Build twice and compare
         run: make repro
 
@@ -93,9 +93,9 @@ jobs:
     continue-on-error: true
     steps:
       - uses: actions/checkout@v7
-      - uses: astral-sh/setup-uv@v8.2.0
+      - uses: astral-sh/setup-uv@v10.4.2
         with:
-          version: "0.12.14"
+          version: "0.13.15"
       - name: Clone vLLM
         run: git clone --depth 1 https://github.com/vllm-project/vllm /tmp/vllm
       - name: Scan ray API usage vs the shim
