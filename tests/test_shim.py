@@ -535,6 +535,82 @@ def test_options_merges(monkeypatch):
     assert rc._options.get("num_gpus") == 1
 
 
+# ---- named actors ----
+class _Named:
+    pass
+
+
+def test_named_create_sends_name_and_namespace(monkeypatch):
+    fc = use(monkeypatch, FakeClient({"create_actor": {"actor": "n1-a1"}}))
+    monkeypatch.setattr(ray, "_namespace", "job")
+    ray.remote(_Named).options(name="t0").remote()
+    ray.remote(_Named).options(name="t1", namespace="rl").remote()
+    ray.remote(_Named).remote()
+    assert (fc.sent[0][0]["name"], fc.sent[0][0]["ns"]) == ("t0", "job")
+    assert (fc.sent[1][0]["name"], fc.sent[1][0]["ns"]) == ("t1", "rl")
+    assert "name" not in fc.sent[2][0] and "ns" not in fc.sent[2][0]
+
+
+def test_named_create_duplicate_raises_value_error(monkeypatch):
+    use(monkeypatch, FakeClient({"create_actor": {"actor": "n1-a1", "existing": True}}))
+    with pytest.raises(ValueError, match="already taken"):
+        ray.remote(_Named).options(name="t0").remote()
+
+
+def test_named_create_get_if_exists_returns_existing(monkeypatch):
+    use(monkeypatch, FakeClient({"create_actor": {"actor": "n1-a1", "existing": True}}))
+    h = ray.remote(_Named).options(name="t0", get_if_exists=True).remote()
+    assert h._actor_id == "n1-a1"
+
+
+@pytest.mark.parametrize("name", ["", 7])
+def test_named_create_rejects_a_bad_name(monkeypatch, name):
+    fc = use(monkeypatch, FakeClient())
+    with pytest.raises(ValueError, match="non-empty string"):
+        ray.remote(_Named).options(name=name).remote()
+    assert fc.sent == []
+
+
+def test_get_actor_returns_handle(monkeypatch):
+    fc = use(monkeypatch, FakeClient({"get_actor": {"actor": "n1-a4"}}))
+    monkeypatch.setattr(ray, "_namespace", "job")
+    assert ray.get_actor("t0")._actor_id == "n1-a4"
+    assert ray.get_actor("t0", namespace="rl")._actor_id == "n1-a4"
+    assert fc.sent[0][0] == {"t": "get_actor", "name": "t0", "ns": "job"}
+    assert fc.sent[1][0]["ns"] == "rl"
+
+
+def test_get_actor_missing_raises_value_error(monkeypatch):
+    use(monkeypatch, FakeClient({"get_actor": {"actor": None}}))
+    with pytest.raises(ValueError, match="Failed to look up actor with name 'gone'"):
+        ray.get_actor("gone", namespace="rl")
+
+
+# ---- ray.method ----
+def test_method_bare_and_object_store_leave_the_function_alone():
+    def f(self):
+        return 1
+
+    for deco in (ray.method, ray.method(), ray.method(tensor_transport=None)):
+        assert deco(f) is f
+    for spelling in ("object_store", "OBJECT_STORE"):
+        ray.method(tensor_transport=spelling, concurrency_group="io", num_returns=1)(f)
+    assert not hasattr(f, _proto.TENSOR_TRANSPORT_ATTR)
+
+
+def test_method_records_an_out_of_band_transport():
+    @ray.method(tensor_transport="nixl")
+    def f(self):
+        return 1
+
+    assert getattr(f, _proto.TENSOR_TRANSPORT_ATTR) == "nixl"
+
+
+def test_method_rejects_more_than_one_return():
+    with pytest.raises(NotImplementedError, match="num_returns=2"):
+        ray.method(num_returns=2)(lambda self: (1, 2))
+
+
 # ---- RuntimeEnv ----
 def test_runtime_env_kwargs_and_positional():
     assert RuntimeEnv(env_vars={"A": "1"})["env_vars"] == {"A": "1"}

@@ -9,6 +9,7 @@ from __future__ import annotations  # keep PEP604 annotations valid on py3.9
 import inspect
 import os
 import time
+import uuid
 from collections.abc import Callable, Iterable
 from functools import cache
 from typing import Any
@@ -27,6 +28,8 @@ from .util import (
 )
 
 _client: DaemonClient | None = None
+# The job namespace named actors default to; set by init().
+_namespace = ""
 # Report a recent ray version so vLLM's `ray.__version__` / metadata checks pass.
 # beam tracks ray's distributed-executor API surface, not its release number.
 __version__ = "2.43.0"
@@ -39,14 +42,18 @@ def init(
     address: str | None = None,
     *args: Any,
     ignore_reinit_error: bool = False,
+    namespace: str | None = None,
     **kwargs: Any,
 ) -> _RuntimeContext | None:
-    global _client
+    global _client, _namespace
     if _client is not None:
         if ignore_reinit_error:
             return None
         raise RuntimeError("ray already initialized")
     _client = DaemonClient()
+    # Like ray, a job without a namespace gets an anonymous one, so its named
+    # actors are invisible to other jobs.
+    _namespace = namespace if namespace is not None else "anonymous-" + uuid.uuid4().hex
     return _RuntimeContext()
 
 
@@ -290,15 +297,82 @@ class _RemoteClass:
         if strategy is not None and getattr(strategy, "placement_group", None):
             pg_id = strategy.placement_group.id
             bundle = strategy.placement_group_bundle_index
-        header = {
+        header: dict[str, Any] = {
             "t": "create_actor",
             "ngpu": num_gpus,
             "pg": pg_id,
             "bundle": bundle,
         }
+        name = opts.get("name")
+        if name is not None:
+            _check_name(name)
+            header["name"] = name
+            header["ns"] = _resolve_namespace(opts.get("namespace"))
         payload = _proto.dumps((self._cls, args, kwargs))
         resp, _ = _need().request(header, payload)
+        if resp.get("existing") and not opts.get("get_if_exists"):
+            raise ValueError(
+                "The name %r (namespace=%r) is already taken; use a different name "
+                "or get the existing actor with ray.get_actor" % (name, header["ns"])
+            )
         return ActorHandle(resp["actor"])
+
+
+def _check_name(name: Any) -> None:
+    if not isinstance(name, str) or not name:
+        raise ValueError("actor name must be a non-empty string, got %r" % (name,))
+
+
+def _resolve_namespace(namespace: str | None) -> str:
+    return _namespace if namespace is None else namespace
+
+
+def get_actor(name: str, namespace: str | None = None) -> ActorHandle:
+    """Handle to the live actor created with ``.options(name=name)``.
+
+    ``namespace`` defaults to the one ``ray.init`` set. Raises ValueError when no
+    live actor has that name, as ray does.
+    """
+    _check_name(name)
+    ns = _resolve_namespace(namespace)
+    resp, _ = _need().request({"t": "get_actor", "name": name, "ns": ns})
+    if not resp.get("actor"):
+        raise ValueError("Failed to look up actor with name %r in namespace %r" % (name, ns))
+    return ActorHandle(resp["actor"])
+
+
+# The transport ray uses when a method names none; any other one moves tensors
+# out of band (RDMA, NCCL), which beam does not have.
+_OBJECT_STORE = "object_store"
+
+
+def method(*args: Any, **options: Any) -> Any:
+    """``ray.method`` as a bare decorator or with ``num_returns``,
+    ``concurrency_group`` and ``tensor_transport``.
+
+    Methods return one ObjectRef, so ``num_returns`` must be 1. Actors run one
+    call at a time, so ``concurrency_group`` is accepted and ignored. A
+    ``tensor_transport`` other than the object store is recorded on the
+    function, and the actor worker raises NotImplementedError naming it when
+    the method is called: ray never silently moves such a method's result
+    through the object store, and beam has no other transport.
+    """
+
+    def wrap(fn: Callable[..., Any]) -> Callable[..., Any]:
+        num_returns = options.get("num_returns", 1)
+        if num_returns != 1:
+            raise NotImplementedError(
+                "beam actor methods return one ObjectRef; num_returns=%r is not supported"
+                % (num_returns,)
+            )
+        transport = options.get("tensor_transport")
+        if transport is not None and transport.lower() != _OBJECT_STORE:
+            setattr(fn, _proto.TENSOR_TRANSPORT_ATTR, transport)
+        return fn
+
+    if len(args) == 1 and callable(args[0]) and not options:
+        return wrap(args[0])
+    return wrap
 
 
 def kill(actor: Any, *args: Any, **kwargs: Any) -> None:

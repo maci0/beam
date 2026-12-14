@@ -28,9 +28,31 @@ always uses the local daemon.
 | `RemoteCls.remote(*a, **kw)`        | `create_actor` (pickled class+args; pg+bundle from the scheduling strategy) → `ActorHandle` |
 | `handle.method.remote(*a, **kw)`    | `call` (pickled args) → `ObjectRef`    |
 | `ray.kill(handle)`                  | `kill` (stop the worker subprocess)    |
+| `.options(name=…, namespace=…, get_if_exists=…)` | `create_actor` with `name` `ns`; the head registers the name |
+| `ray.get_actor(name, namespace=None)` | `get_actor` → `ActorHandle`         |
+| `@ray.method(num_returns=1, concurrency_group=…, tensor_transport=…)` | marks the function; no RPC |
 
 Actors are real subprocesses (`python -m ray._worker`), one per actor, each with
 its assigned GPU in `CUDA_VISIBLE_DEVICES`, single-threaded.
+
+Named actors follow ray: a name is unique per namespace, a second create with
+a taken name raises `ValueError` unless `get_if_exists=True` (which returns the
+live actor, still owned by its creator), `get_actor` on a missing name raises
+`ValueError`, and `ray.kill` or the actor's exit frees the name. `namespace`
+defaults to `ray.init(namespace=…)`, else an anonymous namespace per
+`ray.init`. The head holds the registry, so lookups work from any node. There
+is no detached lifetime: the name dies with the actor, which dies with its
+creator's connection.
+
+`ray.method` accepts only `num_returns=1` (a call returns one `ObjectRef`;
+anything else raises `NotImplementedError` at decoration) and ignores
+`concurrency_group`. `tensor_transport=None` or `"object_store"` (any case) is
+the normal path. Any other transport (`"nixl"`, `"nccl"`, `"gloo"`) is
+refused when the method runs: the worker raises `NotImplementedError` naming
+the transport, and `ray.get` raises `RuntimeError` with that traceback. Ray
+does not silently move such a method's tensors through the object store (the
+object store is an explicit per-`ray.get` opt-in), and beam has no RDMA or
+collective transport, so a fallback would change what the caller observes.
 
 ## Objects
 

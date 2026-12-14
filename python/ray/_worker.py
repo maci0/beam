@@ -55,6 +55,12 @@ def main() -> None:
             elif t == "method":
                 args, kwargs = _proto.loads(payload)
                 method = getattr(instance, header["method"])
+                transport = getattr(method, _proto.TENSOR_TRANSPORT_ATTR, None)
+                if transport is not None:
+                    raise NotImplementedError(
+                        "%s uses tensor_transport=%r; beam moves results only through "
+                        "the object store" % (header["method"], transport)
+                    )
                 result = method(*args, **kwargs)
                 _reply(sock, header, _proto.dumps(result))
             else:

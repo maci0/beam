@@ -1058,6 +1058,88 @@ def test_on_create_actor_worker_no_actor_forwards():
     assert peer.created_actors == ["n1-a5"]  # tracked on the worker
 
 
+# ---- named actors -----------------------------------------------------------
+
+
+def _named_head():
+    """Head with one remote node and a two-bundle PG on it, so creates route
+    over a FakePeer instead of spawning a worker."""
+    d = head(0)
+    d.nodes["n2"] = {"info": {"node": "n2", "ngpu": 2}, "peer": FakePeer({"create_actor": {}})}
+    d.pgs["p"] = [{"node": "n2", "gpu": 0}, {"node": "n2", "gpu": 1}]
+    return d
+
+
+def _create(d, peer, bundle, **named):
+    m = {"t": "create_actor", "pg": "p", "bundle": bundle, **named}
+    return run(d.on_create_actor(peer, m, b""))[0]
+
+
+def test_named_create_registers_and_get_actor_finds_it():
+    d = _named_head()
+    r = _create(d, FakePeer(), 0, name="t0", ns="rl")
+    found, _ = run(d.on_get_actor(FakePeer(), {"t": "get_actor", "name": "t0", "ns": "rl"}, b""))
+    assert found == {"t": "get_actor_ok", "actor": r["actor"]}
+    other, _ = run(d.on_get_actor(FakePeer(), {"t": "get_actor", "name": "t0", "ns": "x"}, b""))
+    assert other["actor"] is None  # namespaces are separate
+
+
+def test_named_create_duplicate_returns_existing_without_owning_it():
+    d = _named_head()
+    first = _create(d, FakePeer(), 0, name="t0", ns="rl")
+    second_peer = FakePeer()
+    r = _create(d, second_peer, 1, name="t0", ns="rl")
+    assert r == {"t": "create_actor_ok", "actor": first["actor"], "existing": True}
+    assert second_peer.created_actors == []  # its disconnect must not kill it
+    assert len(d.actor_loc) == 1 and "p/1" not in d._bundle_owner  # nothing placed
+
+
+def test_killing_a_named_actor_frees_its_name():
+    d = _named_head()
+    first = _create(d, FakePeer(), 0, name="t0", ns="rl")
+    run(d.on_kill(None, {"actor": first["actor"]}, b""))
+    m = {"t": "get_actor", "name": "t0", "ns": "rl"}
+    assert run(d.on_get_actor(FakePeer(), m, b""))[0]["actor"] is None
+    assert d.named == {}
+    again = _create(d, FakePeer(), 0, name="t0", ns="rl")
+    assert again["actor"] != first["actor"] and not again.get("existing")
+
+
+def test_an_exited_named_actor_frees_its_name():
+    d = _named_head()
+    first = _create(d, FakePeer(), 0, name="t0", ns="rl")
+    run(d.on_actor_gone(FakePeer(), {"t": "actor_gone", "actor": first["actor"]}, b""))
+    assert not _create(d, FakePeer(), 1, name="t0", ns="rl").get("existing")
+
+
+@pytest.mark.parametrize(
+    "named", [{"name": ""}, {"name": 3}, {"name": "t0", "ns": ["x"]}, {"name": None}]
+)
+def test_named_create_and_lookup_reject_malformed_names(named):
+    d = _named_head()
+    assert "non-empty string" in _create(d, FakePeer(), 0, **named)["err"]
+    r, _ = run(d.on_get_actor(FakePeer(), {"t": "get_actor", **named}, b""))
+    assert "non-empty string" in r["err"]
+    assert d.actor_loc == {} and d.named == {}
+
+
+def test_get_actor_worker_forwards_to_head():
+    d = worker()
+    d.head_peer = FakePeer({"get_actor": {"actor": "n1-a3"}})
+    r, _ = run(d.on_get_actor(FakePeer(), {"t": "get_actor", "name": "t0", "ns": "rl"}, b""))
+    assert r["actor"] == "n1-a3"
+    assert d.head_peer.calls[0][0] == {"t": "get_actor", "name": "t0", "ns": "rl"}
+
+
+def test_worker_forwarded_create_of_an_existing_name_is_not_owned():
+    d = worker()
+    d.head_peer = FakePeer({"create_actor": {"actor": "n1-a5", "existing": True}})
+    peer = FakePeer()
+    r, _ = run(d.on_create_actor(peer, {"t": "create_actor", "ngpu": 0, "name": "t0"}, b""))
+    assert r["actor"] == "n1-a5" and r["existing"]
+    assert peer.created_actors == []
+
+
 def test_on_create_actor_worker_with_actor_hosts(monkeypatch):
     d = worker()
     d.sock_path = "/x.sock"
@@ -3386,7 +3468,8 @@ def test_await_fwd_after_cancel_timeout_schedules_bg(monkeypatch):
     run(go())
 
 
-def test_bg_finish_fwd_cleanup_actor(monkeypatch):
+@pytest.mark.parametrize(("extra", "expect"), [({}, ["n1-a1"]), ({"existing": True}, [])])
+def test_bg_finish_fwd_cleanup_actor(monkeypatch, extra, expect):
     d = worker()
     peer = FakePeer()
     cleaned = []
@@ -3398,7 +3481,7 @@ def test_bg_finish_fwd_cleanup_actor(monkeypatch):
 
     async def go():
         async def done():
-            return {"actor": "n1-a1"}, b""
+            return {"actor": "n1-a1", **extra}, b""
 
         t = asyncio.create_task(done())
         peer.in_flight = 1
@@ -3406,7 +3489,7 @@ def test_bg_finish_fwd_cleanup_actor(monkeypatch):
         assert peer.in_flight == 0
 
     run(go())
-    assert cleaned == ["n1-a1"]
+    assert cleaned == expect
 
 
 def test_bg_finish_fwd_cleanup_pg(monkeypatch):
@@ -3634,7 +3717,8 @@ def test_worker_create_pg_cancel_after_forward_cleans(monkeypatch):
     assert cleaned == ["p9"], "cancel must still release the head-side placement group"
 
 
-def test_worker_create_actor_cancel_after_forward_cleans(monkeypatch):
+@pytest.mark.parametrize(("extra", "expect"), [({}, ["n1-a9"]), ({"existing": True}, [])])
+def test_worker_create_actor_cancel_after_forward_cleans(monkeypatch, extra, expect):
     d = worker()
     peer = FakePeer()
     cleaned = []
@@ -3653,7 +3737,7 @@ def test_worker_create_actor_cancel_after_forward_cleans(monkeypatch):
         async def gated_forward(m, payload=b""):
             entered.set()
             await release.wait()
-            return {"t": "create_actor_ok", "actor": "n1-a9"}, b""
+            return {"t": "create_actor_ok", "actor": "n1-a9", **extra}, b""
 
         monkeypatch.setattr(d, "_forward_head", gated_forward)
         task = asyncio.ensure_future(d.on_create_actor(peer, {"t": "create_actor", "ngpu": 0}, b""))
@@ -3667,7 +3751,7 @@ def test_worker_create_actor_cancel_after_forward_cleans(monkeypatch):
         return "ok"
 
     assert run(go()) == "cancelled"
-    assert cleaned == ["n1-a9"]
+    assert cleaned == expect
 
 
 def test_host_actor_cancel_with_hosting_wpeer(monkeypatch):

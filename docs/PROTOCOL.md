@@ -58,7 +58,8 @@ Payload column: ✓ means the frame carries a cloudpickled payload.
 | `remove_pg`     | client → head          | `pg`                  | n/a                      |         |
 | `pg_table`      | client → head          | `pg` (optional)       | `data`                 |         |
 | `resources`     | client → head          | n/a                     | `data`                 |         |
-| `create_actor`  | client → head → owner  | `ngpu` `pg` `bundle`  | `actor` `gpus` `node`  | ✓ (in)  |
+| `create_actor`  | client → head → owner  | `ngpu` `pg` `bundle` `name` `ns` (opt) | `actor` `gpus` `node` / `actor` `existing` | ✓ (in)  |
+| `get_actor`     | client → head          | `name` `ns`           | `actor` (null if none) |         |
 | `init`          | daemon → actor worker  | n/a                     | n/a                      | ✓ (in)  |
 | `call`          | client → head → owner  | `actor` `method`      | `obj`                  | ✓ (in)  |
 | `method`        | daemon → actor worker  | `method`              | n/a                      | ✓ both  |
@@ -90,6 +91,14 @@ Notes:
   reports readiness. A daemon forwards the field on the hop (`_forward_head`
   passes the message through) and bounds that hop by the same budget,
   answering `stat` not-ready when it expires.
+- **`name`** / **`ns`** on `create_actor` register a named actor on the head,
+  keyed by (namespace, name). If a live actor already holds the key, the head
+  places nothing and replies `actor` (the holder) with `existing: true`; the
+  shim returns it for `get_if_exists` and raises `ValueError` otherwise. A
+  forwarding worker daemon neither owns nor cleans up an `existing` reply. A
+  name is free once its actor leaves the head's routing table (kill,
+  `actor_gone`, node loss). A non-string or empty `name`, or a non-string
+  `ns`, is an `err` on both messages.
 - **`actor_gone`** is a worker daemon reporting that an actor's process died or
   was reaped locally. The head drops routing for that actor and frees its
   placement-group bundle, but keeps the PG itself until `remove_pg` or a driver

@@ -153,7 +153,9 @@ bind mount; it runs on the image's own python.
   inline through the hub. Ceiling: fine for vLLM's small control returns, not for
   passing tensors through beam (vLLM doesn't).
 - Fault tolerance, actor restart, autoscaling, the Ray dashboard, GCS
-  persistence, namespaces, async actors, tasks (non-actor `@ray.remote` funcs;
+  persistence, detached actors, async actors, actor concurrency groups,
+  tensor transports other than the object store (`ray.method` refuses
+  `nixl`/`nccl`/`gloo` with `NotImplementedError`), tasks (non-actor `@ray.remote` funcs;
   vLLM only uses actor classes).
 - `VLLM_USE_RAY_COMPILED_DAG` (accelerated DAG). vLLM falls back to plain
   per-worker RPC when it is off, which is the default.

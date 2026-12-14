@@ -8,6 +8,8 @@ no torch. Exercises behaviors the happy-path demo doesn't:
   E large payload         multi-MB return value survives the frame protocol
   F pg exhaustion         asking for more GPUs than exist fails cleanly
   G leak fix              a second placement group reuses GPUs the first freed
+  N named actors          get_actor, duplicate name, kill frees the name,
+                          a nixl tensor_transport method is refused
 """
 
 import time
@@ -36,6 +38,10 @@ class W:
 
     def none(self):
         return None
+
+    @ray.method(tensor_transport="nixl")
+    def rdt(self):
+        return self.rank
 
     def gids(self):
         import ray as _r
@@ -137,6 +143,29 @@ def main():
     except Exception as e:
         assert "unknown actor" in str(e), str(e)
     print("M kill-then-call OK")
+
+    # N: named actors, resolved through the head's registry
+    named = ray.remote(W).options(name="trainer", namespace="rl").remote(11)
+    assert ray.get(ray.get_actor("trainer", namespace="rl").echo.remote(3)) == 3
+    try:
+        ray.remote(W).options(name="trainer", namespace="rl").remote(12)
+        raise AssertionError("expected a taken-name error")
+    except ValueError as e:
+        assert "already taken" in str(e), str(e)
+    same = ray.remote(W).options(name="trainer", namespace="rl", get_if_exists=True).remote(13)
+    assert ray.get(same.echo.remote("r")) == "r" and same._actor_id == named._actor_id
+    try:
+        ray.get(named.rdt.remote())
+        raise AssertionError("expected the nixl method to be refused")
+    except Exception as e:
+        assert "tensor_transport='nixl'" in str(e), str(e)
+    ray.kill(named)
+    try:
+        ray.get_actor("trainer", namespace="rl")
+        raise AssertionError("expected the killed actor's name to be free")
+    except ValueError:
+        pass
+    print("N named-actors OK")
 
     # G: free this run's actors+pg, then a fresh pg must reuse the GPUs
     for w in (w0, w1):

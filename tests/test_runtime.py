@@ -56,6 +56,22 @@ def test_init_is_initialized_shutdown(monkeypatch):
     assert ray.is_initialized() is False and fc.closed
 
 
+def test_init_namespace_is_the_named_actor_default(monkeypatch):
+    monkeypatch.setattr(ray, "DaemonClient", lambda *a, **k: FakeClient())
+    monkeypatch.setattr(ray, "_client", None)
+    monkeypatch.setattr(ray, "_namespace", "")
+    ray.init(namespace="rl")
+    try:
+        assert ray._namespace == "rl"
+    finally:
+        ray.shutdown()
+    ray.init()
+    try:
+        assert ray._namespace.startswith("anonymous-")  # per-job, like ray
+    finally:
+        ray.shutdown()
+
+
 def test_init_reinit_raises(monkeypatch):
     monkeypatch.setattr(ray, "DaemonClient", lambda *a, **k: FakeClient())
     monkeypatch.setattr(ray, "_client", None)

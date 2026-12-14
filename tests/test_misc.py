@@ -14,6 +14,7 @@ from hypothesis import given, settings
 from hypothesis import strategies as st
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "python"))
+import ray
 from ray import _daemon, _proto, _worker
 
 
@@ -124,6 +125,33 @@ def test_worker_init_and_method(monkeypatch):
     t.join(timeout=2)
     assert not t.is_alive()
     a.close()
+
+
+class _Rdt:
+    @ray.method(tensor_transport="nixl")
+    def bucket(self):
+        return [1]
+
+
+def test_worker_refuses_an_out_of_band_tensor_transport(monkeypatch):
+    a, b = socket.socketpair()
+    monkeypatch.setenv("BEAM_SOCK", "/unused")
+    monkeypatch.setenv("BEAM_ACTOR_ID", "a4")
+    monkeypatch.setattr(_worker.socket, "socket", lambda *x, **k: _PairedSock(a))
+
+    t = threading.Thread(target=_worker.main, daemon=True)
+    t.start()
+    _proto.read_frame(b)  # worker_hello
+    _proto.write_frame(b, {"t": "init", "reqid": 1}, _proto.dumps((_Rdt, (), {})))
+    assert _proto.read_frame(b)[0]["t"] == "init_ok"
+    _proto.write_frame(b, {"t": "method", "method": "bucket", "reqid": 2}, _proto.dumps(((), {})))
+    h, _ = _proto.read_frame(b)
+    assert "NotImplementedError: bucket uses tensor_transport='nixl'" in h["err"]
+    b.close()
+    t.join(timeout=2)
+    assert not t.is_alive()
+    a.close()
+    assert _Rdt().bucket() == [1]  # a local call is untouched, as in ray
 
 
 def test_worker_init_failure_exits(monkeypatch):

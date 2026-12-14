@@ -23,6 +23,11 @@ Both numbers are checked against each other and against the tag by
 
 ## [Unreleased]
 
+### Added
+
+- Named actors: `.options(name=..., namespace=..., get_if_exists=...)` and `ray.get_actor(name, namespace=None)`, with ray's errors (`ValueError` for a taken or missing name) and the name freed when the actor is killed or exits. `ray.init(namespace=...)` sets the default namespace. The head keeps the registry, so a driver on any node can look a name up. vLLM's `sharded_rdt` weight transfer finds its trainer actors this way.
+- `ray.method(num_returns=1, concurrency_group=..., tensor_transport=...)`. A transport other than the object store makes the method raise `NotImplementedError` naming it when called; beam has no RDMA or collective transport.
+
 ### Fixed
 
 - `placement_group_table` is also importable from `ray.util.placement_group`, as in real ray; vLLM's RL examples import it from there.

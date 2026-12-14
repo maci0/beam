@@ -16,6 +16,10 @@ from typing import Any
 # headers are small JSON; payloads are pickled actor results (a few MB at most).
 _MAX_FRAME = 512 * 1024 * 1024
 
+# Function attribute `ray.method` sets to a tensor transport beam lacks; it
+# travels with the pickled class, and the actor worker refuses the call.
+TENSOR_TRANSPORT_ATTR = "__beam_tensor_transport__"
+
 try:  # cloudpickle handles vLLM's classes/closures; pickle is the fallback
     import cloudpickle as _pickle
 except ImportError:  # pragma: no cover

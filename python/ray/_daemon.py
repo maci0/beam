@@ -390,6 +390,12 @@ def new_node_id() -> str:
 _seed_seq = 0
 
 
+def _created_actor(resp: dict) -> str | None:
+    """The actor a forwarded create made, or None. An `existing` reply names
+    another creator's named actor, which this connection must never own or kill."""
+    return None if resp.get("existing") else resp.get("actor") or None
+
+
 def owner_of(obj_id: str) -> str:
     i = obj_id.rfind("-o")
     return obj_id[:i] if i >= 0 else ""
@@ -478,6 +484,10 @@ class Daemon:
         # second actor cannot be placed onto a bundle that is already running.
         # Cleared in lockstep with actor_loc.
         self._bundle_owner: dict[str, str] = {}
+        # (namespace, name) -> actor_id for actors created with a name. An entry
+        # whose actor has left actor_loc is stale: every kill and exit path
+        # already drops actor_loc, so the name is free again from that moment.
+        self.named: dict[tuple[str, str], str] = {}
         if is_head:
             self.nodes[node_id] = {"info": dict(self.self_info), "peer": None}
 
@@ -812,8 +822,40 @@ class Daemon:
         return {"t": "resources_ok", "data": out}, b""
 
     # ---- actors ----
+    def _named_key(self, m: dict) -> tuple[str, str] | None:
+        """(namespace, name) a create or lookup names, or None when it names none."""
+        name, ns = m.get("name"), m.get("ns", "")
+        if not isinstance(name, str) or not name or not isinstance(ns, str):
+            return None
+        return ns, name
+
+    def _named_actor(self, key: tuple[str, str]) -> str | None:
+        """The live actor holding `key`, dropping the entry if its actor is gone."""
+        aid = self.named.get(key)
+        if aid is not None and aid not in self.actor_loc:
+            del self.named[key]
+            return None
+        return aid
+
+    async def on_get_actor(self, peer: Peer, m: dict, payload: bytes) -> tuple[dict, bytes]:
+        if not self.is_head:
+            return await self._forward_head(m)
+        key = self._named_key(m)
+        if key is None:
+            return {"err": "get_actor needs a non-empty string name and namespace"}, b""
+        return {"t": "get_actor_ok", "actor": self._named_actor(key)}, b""
+
     async def on_create_actor(self, peer: Peer, m: dict, payload: bytes) -> tuple[dict, bytes]:
         if self.is_head:
+            key = self._named_key(m)
+            if "name" in m and key is None:
+                return {"err": "actor name must be a non-empty string"}, b""
+            if key is not None:
+                existing = self._named_actor(key)
+                if existing is not None:
+                    # The caller decides between get_if_exists and ValueError.
+                    # Not an ownership transfer: the creator still owns it.
+                    return {"t": "create_actor_ok", "actor": existing, "existing": True}, b""
             node, gpus, err = self._place_actor(m)
             if err:
                 return {"err": err}, b""
@@ -821,6 +863,9 @@ class Daemon:
             assert node is not None and gpus is not None
             actor_id = self._next_id("a")
             self.actor_loc[actor_id] = node
+            if key is not None:
+                # claimed before the first await, so a concurrent create sees it
+                self.named[key] = actor_id
             pg_id = m.get("pg")
             if pg_id:
                 self._bundle_owner["%s/%d" % (pg_id, m["bundle"])] = actor_id
@@ -886,11 +931,12 @@ class Daemon:
                     r, pl = await asyncio.shield(fwd_task)
                 except asyncio.CancelledError:
                     fwd = await self._await_fwd_after_cancel(fwd_task, peer, "actor")
-                    if fwd is not None and peer is not None and fwd[0].get("actor"):
-                        await asyncio.shield(self._worker_cleanup_actor(peer, fwd[0]["actor"]))
+                    made = _created_actor(fwd[0]) if fwd is not None else None
+                    if made is not None and peer is not None:
+                        await asyncio.shield(self._worker_cleanup_actor(peer, made))
                     raise
-                if peer is not None and r.get("actor"):
-                    aid = r["actor"]
+                aid = _created_actor(r)
+                if peer is not None and aid is not None:
                     # Driver left during forward: head finished create but ownership
                     # was never recorded. Kill while still in_flight so release
                     # cannot free PGs under a live actor process.
@@ -933,8 +979,9 @@ class Daemon:
         """Wait for a late head create and kill/remove if it succeeded."""
         try:
             r, _pl = await fwd_task
-            if kind == "actor" and r.get("actor"):
-                await self._worker_cleanup_actor(peer, r["actor"])
+            made = _created_actor(r)
+            if kind == "actor" and made is not None:
+                await self._worker_cleanup_actor(peer, made)
             elif kind == "pg" and r.get("pg"):
                 await self._worker_cleanup_pg(peer, r["pg"])
         except Exception:
