@@ -26,6 +26,7 @@ Both numbers are checked against each other and against the tag by
 ### Changed
 
 - CI, the release workflow, the Dockerfile and `test/run_cpu_cluster.sh` use uv 0.13.15 (setup-uv v10.4.2), and `make lint` / `make types` pin ruff 0.17.7 and ty 1.4.0.
+- `python/ray/_cli.py` is wrapped the way black 26.5.1 formats it, which also clears the ruff E501 finding that failed `make lint`.
 
 ## [0.4.0] - 2026-10-15
 
